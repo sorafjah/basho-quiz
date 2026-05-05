@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>どこにある？クイズ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Kosugi+Maru&family=Nunito:wght@800;900&display=swap');
+
+:root {
+  --bg:      #f2f5f2;
+  --panel:   #ffffff;
+  --accent:  #3a7d44;
+  --correct: #27ae60;
+  --wrong:   #e74c3c;
+  --text:    #2d2d2d;
+  --sub:     #999;
+  --shadow:  0 4px 20px rgba(0,0,0,.09);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: 'Kosugi Maru', sans-serif;
+  background: var(--bg);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.screen { display: none; width: 100%; max-width: 560px; flex-direction: column; align-items: center; gap: 18px; }
+.screen.active { display: flex; }
+
+/* ── SETTINGS ── */
+.settings-title { font-size: 1.45rem; color: var(--text); font-weight: bold; }
+
+.setting-section {
+  background: var(--panel);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.setting-label { font-size: .82rem; color: var(--sub); letter-spacing: .06em; }
+
+.toggle-group { display: flex; gap: 7px; flex-wrap: wrap; }
+.toggle-btn {
+  padding: 10px 18px;
+  border-radius: 50px;
+  border: 2px solid #dde5dd;
+  background: var(--bg);
+  font-family: 'Kosugi Maru', sans-serif;
+  font-size: .95rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all .16s;
+  color: var(--sub);
+}
+.toggle-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(58,125,68,.28);
+}
+
+.btn-start {
+  width: 100%;
+  padding: 15px;
+  border-radius: 50px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-family: 'Kosugi Maru', sans-serif;
+  font-size: 1.15rem;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(58,125,68,.33);
+  transition: all .2s;
+}
+.btn-start:active { transform: scale(.97); }
+
+/* ── QUIZ ── */
+.quiz-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  padding-bottom: 44px;
+}
+
+.scene-display {
+  background: var(--panel);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 18px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.q-text {
+  font-size: .93rem;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.7;
+  padding: 0 4px;
+}
+
+.choices-grid { display: grid; gap: 8px; width: 100%; }
+.choices-grid.two  { grid-template-columns: 1fr 1fr; }
+.choices-grid.four { grid-template-columns: 1fr 1fr; }
+
+.choice-btn {
+  padding: 13px 6px;
+  border-radius: 13px;
+  border: 2px solid #dde5dd;
+  background: var(--panel);
+  font-family: 'Kosugi Maru', sans-serif;
+  font-size: .92rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all .15s;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.35;
+  box-shadow: var(--shadow);
+}
+.choice-btn:active { transform: scale(.96); }
+.choice-btn.correct { background: #d4f7e4; border-color: var(--correct); color: var(--correct); animation: popIn .35s cubic-bezier(.175,.885,.32,1.275); }
+.choice-btn.wrong   { background: #fde8e8; border-color: var(--wrong);   color: var(--wrong);   animation: shake .35s; }
+.choice-btn:disabled { cursor: default; }
+
+@keyframes popIn { 0%{transform:scale(.78)}100%{transform:scale(1)} }
+@keyframes shake { 0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)} }
+
+.result-msg {
+  font-size: .95rem;
+  text-align: center;
+  padding: 9px 14px;
+  border-radius: 11px;
+  font-weight: bold;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.result-msg.ok    { background: #d4f7e4; color: var(--correct); }
+.result-msg.ng    { background: #fde8e8; color: var(--wrong); }
+.result-msg.empty { background: transparent; min-height: 0; padding: 0; }
+
+.btn-next {
+  width: 100%;
+  padding: 13px;
+  border-radius: 50px;
+  border: 2px solid var(--accent);
+  background: #e8f5ea;
+  color: var(--accent);
+  font-family: 'Kosugi Maru', sans-serif;
+  font-size: .97rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all .18s;
+}
+.btn-next:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.btn-next:disabled { border-color: #ddd; background: #f5f5f5; color: #bbb; cursor: default; }
+
+.gear-btn {
+  position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 36px; height: 36px;
+  border: none; background: transparent;
+  cursor: pointer; font-size: 1.35rem;
+  opacity: .2; transition: opacity .2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.gear-btn:hover { opacity: .5; }
+
+/* ── SHELF ── */
+.shelf { width: 100%; max-width: 340px; border: 5px solid #8b6340; border-radius: 8px; background: #faf0e0; overflow: hidden; }
+.shelf-row { display: flex; align-items: flex-end; justify-content: space-around; padding: 10px 12px 0; height: 88px; border-bottom: 5px solid #8b6340; }
+.shelf-row:last-child { border-bottom: none; }
+.s-item { width: 62px; height: 62px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; border: 2px solid #0002; background: #fff8; flex-shrink: 0; transition: box-shadow .3s; }
+.s-item.revealed { box-shadow: 0 0 0 4px gold; animation: popIn .4s; }
+
+/* ── FRIDGE ── */
+.fridge { width: 100%; max-width: 300px; border: 5px solid #7ab; border-radius: 16px 16px 10px 10px; background: #eaf5fb; overflow: hidden; display: flex; flex-direction: column; }
+.fridge-section { border-top: 4px solid #7ab; padding: 12px 10px; display: flex; align-items: center; justify-content: space-around; min-height: 82px; }
+.fridge-section:first-child { border-top: none; }
+.f-item { width: 62px; height: 62px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; border: 2px solid #0002; background: #fff9; flex-shrink: 0; transition: box-shadow .3s; }
+.f-item.revealed { box-shadow: 0 0 0 4px gold; animation: popIn .4s; }
+
+/* ── LOCKER ── */
+.locker-wrap { display: flex; gap: 8px; align-items: flex-end; }
+.locker-unit { display: flex; flex-direction: column; border: 4px solid #6a7; border-radius: 8px; overflow: hidden; background: #f0f8f0; }
+.locker-cell { width: 76px; height: 76px; border-bottom: 3px solid #6a7; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; background: #f8fff8; transition: box-shadow .3s; }
+.locker-cell:last-child { border-bottom: none; }
+.locker-cell.revealed { box-shadow: inset 0 0 0 4px gold; animation: popIn .4s; }
+</style>
+</head>
+<body>
+
+<!-- SETTINGS -->
+<div class="screen active" id="screenSettings">
+  <div class="settings-title">⚙️ どこにある？クイズ</div>
+
+  <div class="setting-section">
+    <div class="setting-label">シチュエーション</div>
+    <div class="toggle-group">
+      <button class="toggle-btn active" data-val="shelf"  onclick="pick(this,'scene')">🗄️ たな</button>
+      <button class="toggle-btn"        data-val="fridge" onclick="pick(this,'scene')">🧊 れいぞうこ</button>
+      <button class="toggle-btn"        data-val="locker" onclick="pick(this,'scene')">🔒 ロッカー</button>
+      <button class="toggle-btn"        data-val="random" onclick="pick(this,'scene')">🎲 ランダム</button>
+    </div>
+  </div>
+
+  <div class="setting-section">
+    <div class="setting-label">もんだいのかず</div>
+    <div class="toggle-group">
+      <button class="toggle-btn"        data-val="3"  onclick="pick(this,'count')">3もん</button>
+      <button class="toggle-btn active" data-val="5"  onclick="pick(this,'count')">5もん</button>
+      <button class="toggle-btn"        data-val="10" onclick="pick(this,'count')">10もん</button>
+    </div>
+  </div>
+
+  <div class="setting-section">
+    <div class="setting-label">こたえの選択肢</div>
+    <div class="toggle-group">
+      <button class="toggle-btn active" data-val="4" onclick="pick(this,'choices')">4択</button>
+      <button class="toggle-btn"        data-val="2" onclick="pick(this,'choices')">2択</button>
+    </div>
+  </div>
+
+  <div class="setting-section">
+    <div class="setting-label">もんだいのタイプ</div>
+    <div class="toggle-group">
+      <button class="toggle-btn active" data-val="forward"  onclick="pick(this,'mode')">📍 どこにある？</button>
+      <button class="toggle-btn"        data-val="reverse"  onclick="pick(this,'mode')">🔍 なにがある？</button>
+      <button class="toggle-btn"        data-val="both"     onclick="pick(this,'mode')">🔀 まぜる</button>
+    </div>
+  </div>
+
+  <button class="btn-start" onclick="startQuiz()">▶ はじめる</button>
+</div>
+
+<!-- QUIZ -->
+<div class="screen" id="screenQuiz">
+  <div class="quiz-wrap">
+    <div class="scene-display" id="sceneDisplay"></div>
+    <div class="q-text" id="qText"></div>
+    <div class="choices-grid four" id="choicesGrid"></div>
+    <div class="result-msg empty" id="resultMsg"></div>
+    <button class="btn-next" id="btnNext" onclick="nextQ()" disabled>つぎのもんだい ▶</button>
+    <button class="gear-btn" onclick="goSettings()">⚙️</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   RAW DATA
+   各問題は forward（位置を答える）用の情報を持つ。
+   reverse は同じレイアウトから自動生成する。
+===================================================================== */
+const RAW = {
+  shelf: [
+    { layout:[[{e:'📗',n:'みどりの本'},{e:'📦',n:'はこ'},{e:'📕',n:'あかい本'}],
+              [{e:'🔦',n:'でんとう'},{e:'🧺',n:'かご'},{e:'📏',n:'ものさし'}],
+              [{e:'🪣',n:'バケツ'},{e:'🧹',n:'ほうき'},{e:'🔵',n:'あおいボール'}]],
+      target:{r:0,c:2} },
+    { layout:[[{e:'🧴',n:'ボトル'},{e:'📗',n:'みどりの本'},{e:'🔦',n:'でんとう'}],
+              [{e:'📦',n:'はこ'},{e:'🪣',n:'バケツ'},{e:'📕',n:'あかい本'}],
+              [{e:'🧹',n:'ほうき'},{e:'📏',n:'ものさし'},{e:'🧺',n:'かご'}]],
+      target:{r:1,c:0} },
+    { layout:[[{e:'📕',n:'あかい本'},{e:'🧴',n:'ボトル'},{e:'🔦',n:'でんとう'}],
+              [{e:'📏',n:'ものさし'},{e:'📦',n:'はこ'},{e:'🧹',n:'ほうき'}],
+              [{e:'📗',n:'みどりの本'},{e:'🧺',n:'かご'},{e:'🪣',n:'バケツ'}]],
+      target:{r:2,c:1} },
+    { layout:[[{e:'🧹',n:'ほうき'},{e:'📕',n:'あかい本'},{e:'🧺',n:'かご'}],
+              [{e:'🔦',n:'でんとう'},{e:'🧴',n:'ボトル'},{e:'📗',n:'みどりの本'}],
+              [{e:'📦',n:'はこ'},{e:'🪣',n:'バケツ'},{e:'📏',n:'ものさし'}]],
+      target:{r:0,c:0} },
+    { layout:[[{e:'📏',n:'ものさし'},{e:'🧹',n:'ほうき'},{e:'📗',n:'みどりの本'}],
+              [{e:'🧺',n:'かご'},{e:'📕',n:'あかい本'},{e:'🔦',n:'でんとう'}],
+              [{e:'🧴',n:'ボトル'},{e:'📦',n:'はこ'},{e:'🪣',n:'バケツ'}]],
+      target:{r:1,c:2} },
+    { layout:[[{e:'🪣',n:'バケツ'},{e:'📏',n:'ものさし'},{e:'🧹',n:'ほうき'}],
+              [{e:'📗',n:'みどりの本'},{e:'🧺',n:'かご'},{e:'📦',n:'はこ'}],
+              [{e:'📕',n:'あかい本'},{e:'🔦',n:'でんとう'},{e:'🧴',n:'ボトル'}]],
+      target:{r:2,c:2} },
+    { layout:[[{e:'🧺',n:'かご'},{e:'🪣',n:'バケツ'},{e:'📏',n:'ものさし'}],
+              [{e:'📦',n:'はこ'},{e:'📗',n:'みどりの本'},{e:'🧹',n:'ほうき'}],
+              [{e:'🔦',n:'でんとう'},{e:'📕',n:'あかい本'},{e:'🧴',n:'ボトル'}]],
+      target:{r:0,c:1} },
+    { layout:[[{e:'📦',n:'はこ'},{e:'🧺',n:'かご'},{e:'🪣',n:'バケツ'}],
+              [{e:'🧹',n:'ほうき'},{e:'🔦',n:'でんとう'},{e:'📏',n:'ものさし'}],
+              [{e:'🧴',n:'ボトル'},{e:'📗',n:'みどりの本'},{e:'📕',n:'あかい本'}]],
+      target:{r:2,c:0} },
+    { layout:[[{e:'🔦',n:'でんとう'},{e:'📦',n:'はこ'},{e:'🧺',n:'かご'}],
+              [{e:'📕',n:'あかい本'},{e:'🧹',n:'ほうき'},{e:'🪣',n:'バケツ'}],
+              [{e:'📗',n:'みどりの本'},{e:'🧴',n:'ボトル'},{e:'📏',n:'ものさし'}]],
+      target:{r:1,c:1} },
+    { layout:[[{e:'🧹',n:'ほうき'},{e:'🔦',n:'でんとう'},{e:'📦',n:'はこ'}],
+              [{e:'🧴',n:'ボトル'},{e:'📕',n:'あかい本'},{e:'🧺',n:'かご'}],
+              [{e:'📏',n:'ものさし'},{e:'🪣',n:'バケツ'},{e:'📗',n:'みどりの本'}]],
+      target:{r:2,c:1} },
+  ],
+  fridge: [
+    { sections:[[{e:'🥛',n:'ぎゅうにゅう'},{e:'🍊',n:'オレンジ'},{e:'🧀',n:'チーズ'}],
+                [{e:'🥚',n:'たまご'},{e:'🥦',n:'ブロッコリー'},{e:'🍎',n:'りんご'}],
+                [{e:'🍺',n:'かん'},{e:'🍶',n:'ボトル'},{e:'🧃',n:'ジュース'}]],
+      target:{s:0,i:1} },
+    { sections:[[{e:'🍎',n:'りんご'},{e:'🥛',n:'ぎゅうにゅう'},{e:'🧃',n:'ジュース'}],
+                [{e:'🥦',n:'ブロッコリー'},{e:'🧀',n:'チーズ'},{e:'🍊',n:'オレンジ'}],
+                [{e:'🥚',n:'たまご'},{e:'🍶',n:'ボトル'},{e:'🍺',n:'かん'}]],
+      target:{s:2,i:0} },
+    { sections:[[{e:'🧀',n:'チーズ'},{e:'🥦',n:'ブロッコリー'},{e:'🍺',n:'かん'}],
+                [{e:'🍊',n:'オレンジ'},{e:'🍎',n:'りんご'},{e:'🥛',n:'ぎゅうにゅう'}],
+                [{e:'🧃',n:'ジュース'},{e:'🥚',n:'たまご'},{e:'🍶',n:'ボトル'}]],
+      target:{s:1,i:2} },
+    { sections:[[{e:'🍶',n:'ボトル'},{e:'🧃',n:'ジュース'},{e:'🥚',n:'たまご'}],
+                [{e:'🍺',n:'かん'},{e:'🍎',n:'りんご'},{e:'🥦',n:'ブロッコリー'}],
+                [{e:'🥛',n:'ぎゅうにゅう'},{e:'🧀',n:'チーズ'},{e:'🍊',n:'オレンジ'}]],
+      target:{s:0,i:0} },
+    { sections:[[{e:'🥦',n:'ブロッコリー'},{e:'🍺',n:'かん'},{e:'🍎',n:'りんご'}],
+                [{e:'🧃',n:'ジュース'},{e:'🍶',n:'ボトル'},{e:'🥚',n:'たまご'}],
+                [{e:'🍊',n:'オレンジ'},{e:'🥛',n:'ぎゅうにゅう'},{e:'🧀',n:'チーズ'}]],
+      target:{s:2,i:2} },
+    { sections:[[{e:'🍊',n:'オレンジ'},{e:'🥚',n:'たまご'},{e:'🥦',n:'ブロッコリー'}],
+                [{e:'🍶',n:'ボトル'},{e:'🧀',n:'チーズ'},{e:'🍺',n:'かん'}],
+                [{e:'🍎',n:'りんご'},{e:'🥛',n:'ぎゅうにゅう'},{e:'🧃',n:'ジュース'}]],
+      target:{s:1,i:0} },
+    { sections:[[{e:'🥚',n:'たまご'},{e:'🍎',n:'りんご'},{e:'🍶',n:'ボトル'}],
+                [{e:'🥛',n:'ぎゅうにゅう'},{e:'🍊',n:'オレンジ'},{e:'🧃',n:'ジュース'}],
+                [{e:'🥦',n:'ブロッコリー'},{e:'🍺',n:'かん'},{e:'🧀',n:'チーズ'}]],
+      target:{s:0,i:2} },
+    { sections:[[{e:'🧃',n:'ジュース'},{e:'🥦',n:'ブロッコリー'},{e:'🥛',n:'ぎゅうにゅう'}],
+                [{e:'🍎',n:'りんご'},{e:'🍺',n:'かん'},{e:'🧀',n:'チーズ'}],
+                [{e:'🍶',n:'ボトル'},{e:'🥚',n:'たまご'},{e:'🍊',n:'オレンジ'}]],
+      target:{s:2,i:1} },
+    { sections:[[{e:'🍺',n:'かん'},{e:'🧃',n:'ジュース'},{e:'🍊',n:'オレンジ'}],
+                [{e:'🧀',n:'チーズ'},{e:'🥛',n:'ぎゅうにゅう'},{e:'🥦',n:'ブロッコリー'}],
+                [{e:'🍎',n:'りんご'},{e:'🍶',n:'ボトル'},{e:'🥚',n:'たまご'}]],
+      target:{s:1,i:1} },
+    { sections:[[{e:'🥛',n:'ぎゅうにゅう'},{e:'🍺',n:'かん'},{e:'🍶',n:'ボトル'}],
+                [{e:'🧃',n:'ジュース'},{e:'🥚',n:'たまご'},{e:'🥦',n:'ブロッコリー'}],
+                [{e:'🍊',n:'オレンジ'},{e:'🧀',n:'チーズ'},{e:'🍎',n:'りんご'}]],
+      target:{s:0,i:1} },
+  ],
+  locker: [
+    { cols:[[{e:'🎒',n:'ランドセル'},{e:'👟',n:'くつ'},{e:'🧤',n:'てぶくろ'}],
+            [{e:'🧢',n:'ぼうし'},{e:'📚',n:'ほん'},{e:'🧣',n:'マフラー'}],
+            [{e:'🪥',n:'はブラシ'},{e:'🧦',n:'くつした'},{e:'🎽',n:'たいそうぎ'}]],
+      target:{c:0,r:0} },
+    { cols:[[{e:'🧣',n:'マフラー'},{e:'🎽',n:'たいそうぎ'},{e:'🧢',n:'ぼうし'}],
+            [{e:'👟',n:'くつ'},{e:'🎒',n:'ランドセル'},{e:'🪥',n:'はブラシ'}],
+            [{e:'📚',n:'ほん'},{e:'🧤',n:'てぶくろ'},{e:'🧦',n:'くつした'}]],
+      target:{c:1,r:1} },
+    { cols:[[{e:'🧦',n:'くつした'},{e:'📚',n:'ほん'},{e:'🎒',n:'ランドセル'}],
+            [{e:'🧤',n:'てぶくろ'},{e:'🪥',n:'はブラシ'},{e:'🧣',n:'マフラー'}],
+            [{e:'🎽',n:'たいそうぎ'},{e:'🧢',n:'ぼうし'},{e:'👟',n:'くつ'}]],
+      target:{c:2,r:2} },
+    { cols:[[{e:'🪥',n:'はブラシ'},{e:'🧢',n:'ぼうし'},{e:'📚',n:'ほん'}],
+            [{e:'🎽',n:'たいそうぎ'},{e:'🧦',n:'くつした'},{e:'🧤',n:'てぶくろ'}],
+            [{e:'🧣',n:'マフラー'},{e:'🎒',n:'ランドセル'},{e:'👟',n:'くつ'}]],
+      target:{c:0,r:2} },
+    { cols:[[{e:'🎒',n:'ランドセル'},{e:'🧣',n:'マフラー'},{e:'🪥',n:'はブラシ'}],
+            [{e:'🧢',n:'ぼうし'},{e:'🎽',n:'たいそうぎ'},{e:'📚',n:'ほん'}],
+            [{e:'👟',n:'くつ'},{e:'🧦',n:'くつした'},{e:'🧤',n:'てぶくろ'}]],
+      target:{c:1,r:0} },
+    { cols:[[{e:'📚',n:'ほん'},{e:'🧤',n:'てぶくろ'},{e:'🧹',n:'ほうき'}],
+            [{e:'🧦',n:'くつした'},{e:'🎒',n:'ランドセル'},{e:'🧢',n:'ぼうし'}],
+            [{e:'🪥',n:'はブラシ'},{e:'🎽',n:'たいそうぎ'},{e:'🧣',n:'マフラー'}]],
+      target:{c:2,r:0} },
+    { cols:[[{e:'🎽',n:'たいそうぎ'},{e:'📚',n:'ほん'},{e:'🧦',n:'くつした'}],
+            [{e:'🧣',n:'マフラー'},{e:'👟',n:'くつ'},{e:'🎒',n:'ランドセル'}],
+            [{e:'🧢',n:'ぼうし'},{e:'🪥',n:'はブラシ'},{e:'🧤',n:'てぶくろ'}]],
+      target:{c:0,r:1} },
+    { cols:[[{e:'👟',n:'くつ'},{e:'🎽',n:'たいそうぎ'},{e:'📚',n:'ほん'}],
+            [{e:'🪥',n:'はブラシ'},{e:'🧣',n:'マフラー'},{e:'🧢',n:'ぼうし'}],
+            [{e:'🧤',n:'てぶくろ'},{e:'🧦',n:'くつした'},{e:'🎒',n:'ランドセル'}]],
+      target:{c:1,r:2} },
+    { cols:[[{e:'🧢',n:'ぼうし'},{e:'👟',n:'くつ'},{e:'🎽',n:'たいそうぎ'}],
+            [{e:'📚',n:'ほん'},{e:'🪥',n:'はブラシ'},{e:'🧣',n:'マフラー'}],
+            [{e:'🧦',n:'くつした'},{e:'🎒',n:'ランドセル'},{e:'🧤',n:'てぶくろ'}]],
+      target:{c:2,r:1} },
+    { cols:[[{e:'🧤',n:'てぶくろ'},{e:'🧢',n:'ぼうし'},{e:'👟',n:'くつ'}],
+            [{e:'🎒',n:'ランドセル'},{e:'📚',n:'ほん'},{e:'🪥',n:'はブラシ'}],
+            [{e:'🧣',n:'マフラー'},{e:'🎽',n:'たいそうぎ'},{e:'🧦',n:'くつした'}]],
+      target:{c:0,r:2} },
+  ],
+};
+
+/* =====================================================================
+   POSITION LABELS
+===================================================================== */
+function shelfPosLabel(r, c) {
+  const rows = ['いちばん上の段','まんなかの段','いちばん下の段'];
+  const cols = ['左','まんなか','右'];
+  return `${rows[r]}の${cols[c]}`;
+}
+function fridgePosLabel(s, i) {
+  const rows = ['上の段','まんなかの段','下の段'];
+  const cols = ['左','まんなか','右'];
+  return `${rows[s]}の${cols[i]}`;
+}
+function lockerPosLabel(c, r) {
+  const cols = ['左のれつ','まんなかのれつ','右のれつ'];
+  const rows = ['いちばん上','まんなか','いちばん下'];
+  return `${cols[c]}の${rows[r]}`;
+}
+
+/* =====================================================================
+   BUILD QUESTION OBJECTS FROM RAW DATA
+   type: 'forward' → 「〇〇にあるのは？」
+   type: 'reverse' → 「〇〇はどこにある？」
+===================================================================== */
+function buildQ(raw, scene, type) {
+  if (scene === 'shelf') {
+    const {layout, target} = raw;
+    const {r, c} = target;
+    const correctItem = layout[r][c];
+    const posLabel = shelfPosLabel(r, c);
+    // collect all items as flat list for wrong choices
+    const allItems = layout.flat().filter(it => it.n !== correctItem.n);
+
+    if (type === 'forward') {
+      // Q: たなの「まんなかの段の右」にあるものは？  A: アイテム名
+      const wrongs = shuffle([...allItems]).slice(0,3).map(it => `${it.e} ${it.n}`);
+      const correctChoice = `${correctItem.e} ${correctItem.n}`;
+      const choices4 = shuffleWithCorrect(correctChoice, wrongs);
+      const choices2 = shuffleWithCorrect(correctChoice, [shuffle([...allItems])[0]].map(it=>`${it.e} ${it.n}`));
+      return { layout, target, type,
+        q: `たなの「${posLabel}」にあるものは？`,
+        c4: choices4.arr, ans4: choices4.idx,
+        c2: choices2.arr, ans2: choices2.idx };
+    } else {
+      // Q: 「〇〇」はどこにある？  A: 位置ラベル
+      const wrongPositions = getAllShelfPositions().filter(p => !(p.r===r&&p.c===c));
+      const wrongLabels = shuffle(wrongPositions).slice(0,3).map(p=>shelfPosLabel(p.r,p.c));
+      const choices4 = shuffleWithCorrect(posLabel, wrongLabels);
+      const choices2 = shuffleWithCorrect(posLabel, [wrongLabels[0]]);
+      return { layout, target, type,
+        q: `「${correctItem.e} ${correctItem.n}」はどこにある？`,
+        c4: choices4.arr, ans4: choices4.idx,
+        c2: choices2.arr, ans2: choices2.idx };
+    }
+  }
+
+  if (scene === 'fridge') {
+    const {sections, target} = raw;
+    const {s, i} = target;
+    const correctItem = sections[s][i];
+    const posLabel = fridgePosLabel(s, i);
+    const allItems = sections.flat().filter(it => it.n !== correctItem.n);
+
+    if (type === 'forward') {
+      const wrongs = shuffle([...allItems]).slice(0,3).map(it=>`${it.e} ${it.n}`);
+      const correctChoice = `${correctItem.e} ${correctItem.n}`;
+      const choices4 = shuffleWithCorrect(correctChoice, wrongs);
+      const choices2 = shuffleWithCorrect(correctChoice, [shuffle([...allItems])[0]].map(it=>`${it.e} ${it.n}`));
+      return { sections, target, type,
+        q: `れいぞうこの「${posLabel}」にあるものは？`,
+        c4: choices4.arr, ans4: choices4.idx,
+        c2: choices2.arr, ans2: choices2.idx };
+    } else {
+      const wrongPositions = getAllFridgePositions().filter(p=>!(p.s===s&&p.i===i));
+      const wrongLabels = shuffle(wrongPositions).slice(0,3).map(p=>fridgePosLabel(p.s,p.i));
+      const choices4 = shuffleWithCorrect(posLabel, wrongLabels);
+      const choices2 = shuffleWithCorrect(posLabel, [wrongLabels[0]]);
+      return { sections, target, type,
+        q: `「${correctItem.e} ${correctItem.n}」はどこにある？`,
+        c4: choices4.arr, ans4: choices4.idx,
+        c2: choices2.arr, ans2: choices2.idx };
+    }
+  }
+
+  if (scene === 'locker') {
+    const {cols, target} = raw;
+    const {c, r} = target;
+    const correctItem = cols[c][r];
+    const posLabel = lockerPosLabel(c, r);
+    const allItems = cols.flat().filter(it => it.n !== correctItem.n);
+
+    if (type === 'forward') {
+      const wrongs = shuffle([...allItems]).slice(0,3).map(it=>`${it.e} ${it.n}`);
+      const correctChoice = `${correctItem.e} ${correctItem.n}`;
+      const choices4 = shuffleWithCorrect(correctChoice, wrongs);
+      const choices2 = shuffleWithCorrect(correctChoice, [shuffle([...allItems])[0]].map(it=>`${it.e} ${it.n}`));
+      return { cols, target, type,
+        q: `ロッカーの「${posLabel}」にあるものは？`,
+        c4: choices4.arr, ans4: choices4.idx,
+        c2: choices2.arr, ans2: choices2.idx };
+    } else {
+      const wrongPositions = getAllLockerPositions().filter(p=>!(p.c===c&&p.r===r));
+      const wrongLabels = shuffle(wrongPositions).slice(0,3).map(p=>lockerPosLabel(p.c,p.r));
+      const choices4 = shuffleWithCorrect(posLabel, wrongLabels);
+      const choices2 = shuffleWithCorrect(posLabel, [wrongLabels[0]]);
+      return { cols, target, type,
+        q: `「${correctItem.e} ${correctItem.n}」はどこにある？`,
+        c4: choices4.arr, ans4: choices4.idx,
+        c2: choices2.arr, ans2: choices2.idx };
+    }
+  }
+}
+
+function getAllShelfPositions() {
+  const out=[];
+  for(let r=0;r<3;r++) for(let c=0;c<3;c++) out.push({r,c});
+  return out;
+}
+function getAllFridgePositions() {
+  const out=[];
+  for(let s=0;s<3;s++) for(let i=0;i<3;i++) out.push({s,i});
+  return out;
+}
+function getAllLockerPositions() {
+  const out=[];
+  for(let c=0;c<3;c++) for(let r=0;r<3;r++) out.push({c,r});
+  return out;
+}
+
+// 正解をランダムな位置に挿入して {arr, idx} を返す
+function shuffleWithCorrect(correct, wrongs) {
+  const pool = [...wrongs.slice(0, wrongs.length)]; // wrongs already trimmed
+  const idx = Math.floor(Math.random() * (pool.length + 1));
+  pool.splice(idx, 0, correct);
+  return { arr: pool, idx };
+}
+
+/* =====================================================================
+   SETTINGS STATE
+===================================================================== */
+let cfg = { scene:'shelf', count:5, choices:4, mode:'forward' };
+
+function pick(btn, key) {
+  btn.parentElement.querySelectorAll('.toggle-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const v = btn.dataset.val;
+  if (key==='scene')   cfg.scene   = v;
+  if (key==='count')   cfg.count   = parseInt(v);
+  if (key==='choices') cfg.choices = parseInt(v);
+  if (key==='mode')    cfg.mode    = v;
+}
+
+/* =====================================================================
+   QUIZ STATE
+===================================================================== */
+let qs=[], qi=0, answered=false;
+
+function startQuiz() {
+  const scenes = cfg.scene==='random' ? ['shelf','fridge','locker'] : [cfg.scene];
+  // build pool from all raw questions
+  let pool = [];
+  scenes.forEach(sc => {
+    RAW[sc].forEach(raw => {
+      if (cfg.mode==='forward') pool.push(buildQ(raw, sc, 'forward'));
+      else if (cfg.mode==='reverse') pool.push(buildQ(raw, sc, 'reverse'));
+      else {
+        pool.push(buildQ(raw, sc, 'forward'));
+        pool.push(buildQ(raw, sc, 'reverse'));
+      }
+    });
+  });
+  qs = shuffle(pool).slice(0, cfg.count);
+  qi=0; answered=false;
+  show('screenQuiz');
+  loadQ();
+}
+
+function goSettings() { show('screenSettings'); }
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* =====================================================================
+   LOAD / RENDER
+===================================================================== */
+function loadQ() {
+  answered=false;
+  const q=qs[qi];
+  // detect scene from data shape
+  const sc = q.layout ? 'shelf' : q.sections ? 'fridge' : 'locker';
+  renderScene(q, sc);
+  renderQ(q);
+  document.getElementById('resultMsg').className='result-msg empty';
+  document.getElementById('resultMsg').textContent='';
+  document.getElementById('btnNext').disabled=true;
+  document.getElementById('btnNext').textContent =
+    qi===qs.length-1 ? '🏁 おわり・もういちど' : 'つぎのもんだい ▶';
+}
+
+function renderScene(q, sc) {
+  const disp=document.getElementById('sceneDisplay');
+  disp.innerHTML='';
+
+  if (sc==='shelf') {
+    const shelf=mk('div','shelf');
+    q.layout.forEach((row,ri)=>{
+      const rowEl=mk('div','shelf-row');
+      row.forEach((item,ci)=>{
+        const d=mk('div','s-item'); d.id=`si-${ri}-${ci}`; d.textContent=item.e;
+        rowEl.appendChild(d);
+      });
+      shelf.appendChild(rowEl);
+    });
+    disp.appendChild(shelf);
+
+  } else if (sc==='fridge') {
+    const fridge=mk('div','fridge');
+    q.sections.forEach((sec,si)=>{
+      const s=mk('div','fridge-section');
+      sec.forEach((item,ii)=>{
+        const d=mk('div','f-item'); d.id=`si-${si}-${ii}`; d.textContent=item.e;
+        s.appendChild(d);
+      });
+      fridge.appendChild(s);
+    });
+    disp.appendChild(fridge);
+
+  } else {
+    const wrap=mk('div','locker-wrap');
+    q.cols.forEach((col,ci)=>{
+      const unit=mk('div','locker-unit');
+      col.forEach((item,ri)=>{
+        const cell=mk('div','locker-cell'); cell.id=`si-${ci}-${ri}`;
+        cell.textContent=item.e;
+        unit.appendChild(cell);
+      });
+      wrap.appendChild(unit);
+    });
+    disp.appendChild(wrap);
+  }
+}
+
+function renderQ(q) {
+  document.getElementById('qText').textContent = q.q;
+  const n=cfg.choices;
+  const choices = n===2 ? q.c2 : q.c4;
+  const ans     = n===2 ? q.ans2 : q.ans4;
+  const grid=document.getElementById('choicesGrid');
+  grid.className=`choices-grid ${n===2?'two':'four'}`;
+  grid.innerHTML='';
+  choices.forEach((ch,i)=>{
+    const btn=mk('button','choice-btn');
+    btn.textContent=ch;
+    btn.onclick=()=>handleAns(i,ans,choices[ans]);
+    grid.appendChild(btn);
+  });
+}
+
+function handleAns(chosen,ans,ansText) {
+  if (answered) return;
+  answered=true;
+  document.querySelectorAll('.choice-btn').forEach((b,i)=>{
+    b.disabled=true;
+    if (i===ans) b.classList.add('correct');
+    else if (i===chosen&&chosen!==ans) b.classList.add('wrong');
+  });
+  const ok=chosen===ans;
+  const rm=document.getElementById('resultMsg');
+  if (ok) { rm.className='result-msg ok'; rm.textContent='⭕ せいかい！'; celebrate(); }
+  else    { rm.className='result-msg ng'; rm.textContent=`❌ こたえは「${ansText}」だよ`; }
+  revealTarget(qs[qi]);
+  document.getElementById('btnNext').disabled=false;
+}
+
+function revealTarget(q) {
+  let el=null;
+  if (q.layout)   el=document.getElementById(`si-${q.target.r}-${q.target.c}`);
+  if (q.sections) el=document.getElementById(`si-${q.target.s}-${q.target.i}`);
+  if (q.cols)     el=document.getElementById(`si-${q.target.c}-${q.target.r}`);
+  if (el) el.classList.add('revealed');
+}
+
+function nextQ() {
+  qi++;
+  if (qi>=qs.length) { startQuiz(); return; }
+  loadQ();
+}
+
+/* =====================================================================
+   UTILS
+===================================================================== */
+function mk(tag,cls){const e=document.createElement(tag);e.className=cls;return e;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function celebrate(){
+  const e=document.createElement('div');
+  e.style.cssText='position:fixed;top:45%;left:50%;font-size:5rem;pointer-events:none;z-index:99;animation:popIn .65s forwards;';
+  e.textContent=['🎉','⭐','✨'][Math.floor(Math.random()*3)];
+  document.body.appendChild(e);
+  setTimeout(()=>e.remove(),750);
+}
+</script>
+</body>
+</html>
